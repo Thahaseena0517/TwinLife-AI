@@ -230,7 +230,9 @@ def generate_explanation(
         "signs that need emergency care, and relevant personal risk factors from the data; do not list "
         "unrelated financial numbers.\n"
         "- A relative's illness is family history: explain how it adds to the user's own risk; never treat it "
-        "as the user's diagnosis.\n"
+        "as the user's diagnosis. If FAMILY MEDICAL HISTORY & HOUSEHOLD CONTEXT is present, proactively factor "
+        "blood-relative conditions into screening, prevention, and insurance recommendations, and use the combined "
+        "household DTI/savings/floater cover when relevant.\n"
         "- Never use vague phrases like 'a bit higher', 'moderate impact' or 'somewhat' without the number.\n"
         "- No greetings, no praise filler, no repeating the question.\n"
         "- If an essential detail is missing (e.g. loan tenure or cost), state the assumption used and end "
@@ -414,6 +416,33 @@ def generate_explanation(
             f"needs {g['required_per_month']} per month)"
             for g in life["goals"]
         ))
+    hh = life.get("household")
+    if hh:
+        fh = hh.get("family_history") or {}
+        cov_ratio_str = _pct(hh.get("coverage_ratio")) if hh.get("coverage_ratio") is not None else "N/A"
+        ef_str = f"{hh.get('combined_emergency_months')} mo" if hh.get("combined_emergency_months") is not None else "infinite"
+        hh_lines = [
+            f"Household: {hh.get('name')} ({hh.get('member_count')} members)",
+            f"Combined income: Rs.{hh.get('combined_income', 0):,.0f}/mo | Combined DTI: {_pct(hh.get('combined_dti'))} | "
+            f"Combined savings: Rs.{hh.get('combined_savings', 0):,.0f} ({ef_str}) | "
+            f"Household stability: {hh.get('combined_stability_score')}/100",
+            f"Shared health cover ({'family floater' if hh.get('using_floater') else 'sum of individual policies'}): "
+            f"Rs.{hh.get('effective_cover', 0):,.0f} vs projected household 5-yr medical cost "
+            f"Rs.{hh.get('projected_household_medical_cost', 0):,.0f} ({cov_ratio_str})",
+        ]
+        for g in fh.get("genetic_conditions") or []:
+            hh_lines.append(
+                f"Blood-relative history — {g['label']} ({', '.join(g['members'])}): {g['risk_note']}"
+            )
+        for sig in fh.get("observed_risk_signals") or []:
+            hh_lines.append(
+                f"Blood-relative measured risk signal (not diagnosed) — {sig['member']}: {sig['signal']}"
+            )
+        for c in fh.get("household_care_conditions") or []:
+            hh_lines.append(
+                f"Household (non-genetic) care context — {c['label']} ({', '.join(c['members'])})"
+            )
+        sections.append("=== FAMILY MEDICAL HISTORY & HOUSEHOLD CONTEXT ===\n" + "\n".join(hh_lines))
     if life.get("commitments"):
         sections.append("=== ACTIVE COMMITMENTS ===\n" + "\n".join(
             f"- Owes {c['lender']} Rs.{c.get('principal', 0):,.0f} (no repayment plan yet)" if c.get("informal") else

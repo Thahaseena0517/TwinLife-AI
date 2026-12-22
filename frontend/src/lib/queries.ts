@@ -33,7 +33,7 @@ export function useReassess(userId: string | null) {
 export function useRefreshTwin(userId: string | null) {
   const queryClient = useQueryClient();
   return () => {
-    for (const key of ["latest", "history", "inputs", "notifications", "life-events", "dues", "investments", "goals", "checkins", "future", "digest"]) {
+    for (const key of ["latest", "history", "inputs", "notifications", "life-events", "dues", "investments", "goals", "checkins", "future", "digest", "household"]) {
       void queryClient.invalidateQueries({ queryKey: [key, userId] });
     }
     void queryClient.invalidateQueries({ queryKey: ["whatif"] });

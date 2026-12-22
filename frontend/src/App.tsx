@@ -24,6 +24,7 @@ const Investments = named(() => import("./pages/Investments"), "Investments");
 const Goals = named(() => import("./pages/Goals"), "Goals");
 const Future = named(() => import("./pages/Future"), "Future");
 const Documents = named(() => import("./pages/Documents"), "Documents");
+const Family = named(() => import("./pages/Family"), "Family");
 const Models = named(() => import("./pages/Models"), "Models");
 
 function PageFallback() {
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/chat" element={page(<Advisor />)} />
           <Route path="/alerts" element={page(<Alerts />)} />
           <Route path="/documents" element={page(<Documents />)} />
+          <Route path="/family" element={page(<Family />)} />
           <Route path="/models" element={page(<Models />)} />
         </Route>
         <Route path="*" element={<NotFound />} />

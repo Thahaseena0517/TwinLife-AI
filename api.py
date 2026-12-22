@@ -166,6 +166,35 @@ class CheckinRecord(Base):
     )
 
 
+class HouseholdRecord(Base):
+    __tablename__ = "households"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(100), default="My Household")
+    floater_config: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class HouseholdMemberRecord(Base):
+    __tablename__ = "household_members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    relation: Mapped[str] = mapped_column(String(20))
+    display_name: Mapped[str] = mapped_column(String(80))
+    linked_user_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    profile: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+    )
+
+
 class RenameThreadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -425,6 +454,35 @@ class DocumentApplyRequest(BaseModel):
     doc_type: Literal["lab_report", "insurance_policy", "salary_slip", "unknown"] = "unknown"
     summary: str = Field(default="", max_length=200)
     fields: list[DocumentFieldInput] = Field(min_length=1, max_length=30)
+
+
+RelationType = Literal["self", "spouse", "parent", "child", "sibling", "other"]
+
+
+class HouseholdConfigRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(min_length=1, max_length=100)
+    name: str = Field(default="My Household", min_length=1, max_length=100)
+    floater_sum_insured: float = Field(default=0, ge=0, le=1e10)
+    floater_annual_premium: float = Field(default=0, ge=0, le=1e9)
+    floater_riders: list[str] = Field(default_factory=list, max_length=10)
+
+
+class HouseholdMemberRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(min_length=1, max_length=100)
+    relation: RelationType
+    display_name: str = Field(min_length=1, max_length=80)
+    linked_user_id: str | None = Field(default=None, max_length=100)
+    age: int | None = Field(default=None, ge=0, le=120)
+    conditions: list[str] = Field(default_factory=list, max_length=20)
+    monthly_income: float = Field(default=0, ge=0, le=1e9)
+    monthly_fixed_expenses: float = Field(default=0, ge=0, le=1e9)
+    monthly_variable_expenses: float = Field(default=0, ge=0, le=1e9)
+    monthly_emis: float = Field(default=0, ge=0, le=1e9)
+    savings_balance: float = Field(default=0, ge=0, le=1e11)
 
 TWIN_PAGES = {"health": "Health Twin", "finance": "Financial Twin", "insurance": "Insurance Twin"}
 INVESTMENT_WORDS = re.compile(r"\b(invest\w*|sip|mutual funds?|portfolio|stocks?|equity|ppf|epf|nps|elss|retire\w*|corpus|wealth)\b",
@@ -1369,6 +1427,9 @@ def create_app(
         context["dues"] = [d for d in dues_for(session, payload.user_id)
                            if d["status"] != "upcoming" and (twin_domain is None or d["domain"] == twin_domain)][:8]
         context["goals"] = goal_context(session, payload.user_id, inputs)
+        hh_context = household_advisor_context(session, payload.user_id)
+        if hh_context:
+            context["household"] = hh_context
         if domain == "investments" or (domain in (None, "finance") and INVESTMENT_WORDS.search(text)):
             context["investments"] = investment_context(session, payload.user_id, inputs)
         if domain == "investments":
@@ -1973,6 +2034,248 @@ def create_app(
             "reverted": reverted[0],
             "snapshot": _snapshot_response(latest_snap) if latest_snap else None,
         })
+
+    # ------------------------------------------------------------------
+    #  Family / Household Twins (shared floater, combined DTI, family history)
+    # ------------------------------------------------------------------
+    def _resolve_linked_member(session: Session, member_id: int | None, relation: str, display_name: str, linked_uid: str) -> dict | None:
+        from household_twin import linked_member_riders, linked_member_risk_signals
+
+        try:
+            h_in, f_in, i_in = load_inputs(session, linked_uid)
+        except HTTPException:
+            return None
+        profiles = run_twins(h_in, f_in, i_in)
+        hp, fp, ip = profiles["health"], profiles["finance"], profiles["insurance"]
+        portfolio = ip.get("portfolio") or {}
+        return {
+            "id": member_id,
+            "relation": relation,
+            "display_name": display_name,
+            "linked_user_id": linked_uid,
+            "is_linked": True,
+            "age": h_in.get("age"),
+            "conditions": list(h_in.get("conditions") or []),
+            "risk_signals": linked_member_risk_signals(h_in, hp),
+            "income": float(f_in.get("income") or 0),
+            "fixed_expenses": float(f_in.get("fixed_expenses") or 0),
+            "variable_expenses": float(f_in.get("variable_expenses") or 0),
+            "emis": float(f_in.get("emis") or 0),
+            "savings_balance": float(f_in.get("savings_balance") or 0),
+            "investments_total": float(fp.get("investments_total") or 0),
+            "estimated_medical_cost": float(ip.get("estimated_future_cost") or 0),
+            "individual_sum_insured": float(i_in.get("sum_insured") or 0),
+            "life_cover": float(portfolio.get("life_cover") or 0),
+            "health_score": hp.get("overall_health_score"),
+            "stability_score": fp.get("financial_stability_score"),
+            "recommended_riders": linked_member_riders(hp),
+        }
+
+    def household_for(session: Session, user_id: str) -> dict:
+        from household_twin import analyze_household, inline_member_metrics
+
+        hh = session.scalar(select(HouseholdRecord).where(HouseholdRecord.owner_user_id == user_id))
+        members_raw = (
+            list(session.scalars(
+                select(HouseholdMemberRecord)
+                .where(HouseholdMemberRecord.household_id == hh.id)
+                .order_by(HouseholdMemberRecord.id)
+            ).all())
+            if hh
+            else []
+        )
+        config = {
+            "name": hh.name if hh else "My Household",
+            "floater_sum_insured": float((hh.floater_config or {}).get("floater_sum_insured", 0)) if hh else 0.0,
+            "floater_annual_premium": float((hh.floater_config or {}).get("floater_annual_premium", 0)) if hh else 0.0,
+            "floater_riders": list((hh.floater_config or {}).get("floater_riders", [])) if hh else [],
+        }
+
+        resolved: list[dict] = []
+        has_self = any(m.relation == "self" or m.linked_user_id == user_id for m in members_raw)
+        if not has_self:
+            self_member = _resolve_linked_member(session, None, "self", f"{user_id} (You)", user_id)
+            if self_member:
+                resolved.append(self_member)
+
+        for m in members_raw:
+            if m.linked_user_id:
+                linked = _resolve_linked_member(session, m.id, m.relation, m.display_name, m.linked_user_id)
+                if linked:
+                    resolved.append(linked)
+                    continue
+            prof = m.profile or {}
+            derived = inline_member_metrics(prof)
+            resolved.append({
+                "id": m.id,
+                "relation": m.relation,
+                "display_name": m.display_name,
+                "linked_user_id": m.linked_user_id,
+                "is_linked": False,
+                "age": prof.get("age"),
+                "conditions": list(prof.get("conditions") or []),
+                "income": float(prof.get("monthly_income") or 0),
+                "fixed_expenses": float(prof.get("monthly_fixed_expenses") or 0),
+                "variable_expenses": float(prof.get("monthly_variable_expenses") or 0),
+                "emis": float(prof.get("monthly_emis") or 0),
+                "savings_balance": float(prof.get("savings_balance") or 0),
+                "investments_total": 0.0,
+                "estimated_medical_cost": derived["estimated_medical_cost"],
+                "individual_sum_insured": 0.0,
+                "life_cover": 0.0,
+                "health_score": None,
+                "stability_score": None,
+                "recommended_riders": derived["recommended_riders"],
+            })
+
+        available_twins = list(session.scalars(select(UserRecord.user_id).order_by(UserRecord.user_id)).all())
+        analysis = analyze_household(config, resolved)
+        return json_safe({
+            "user_id": user_id,
+            "household": config,
+            "exists": hh is not None,
+            "analysis": analysis,
+            "available_twins": available_twins,
+        })
+
+    def household_advisor_context(session: Session, user_id: str) -> dict | None:
+        try:
+            hh = session.scalar(select(HouseholdRecord).where(HouseholdRecord.owner_user_id == user_id))
+            if hh is None:
+                return None
+            data = household_for(session, user_id)
+            a = data["analysis"]
+            fh = a["family_history"]
+            if a["member_count"] <= 1 and not fh["genetic_conditions"] and not fh["household_care_conditions"]:
+                return None
+            return {
+                "name": data["household"]["name"],
+                "member_count": a["member_count"],
+                "combined_dti": a["finance"]["dti_ratio"],
+                "combined_income": a["finance"]["monthly_income"],
+                "combined_savings": a["finance"]["savings_balance"],
+                "combined_emergency_months": a["finance"]["emergency_fund_months"],
+                "combined_stability_score": a["finance"]["financial_stability_score"],
+                "effective_cover": a["insurance"]["effective_cover"],
+                "using_floater": a["insurance"]["using_floater"],
+                "projected_household_medical_cost": a["insurance"]["estimated_future_cost"],
+                "coverage_ratio": a["insurance"]["coverage_adequacy_ratio"],
+                "family_history": fh,
+            }
+        except Exception:
+            return None
+
+    def _get_or_create_household(session: Session, user_id: str) -> HouseholdRecord:
+        load_inputs(session, user_id)
+        hh = session.scalar(select(HouseholdRecord).where(HouseholdRecord.owner_user_id == user_id))
+        if hh is None:
+            hh = HouseholdRecord(owner_user_id=user_id, name="My Household", floater_config={})
+            session.add(hh)
+            session.flush()
+        return hh
+
+    @app.get("/household")
+    def get_household(
+        user_id: str = Query(min_length=1, max_length=100),
+        session: Session = Depends(get_session),
+    ) -> dict:
+        load_inputs(session, user_id)
+        return household_for(session, user_id)
+
+    @app.put("/household")
+    def put_household(
+        payload: HouseholdConfigRequest,
+        session: Session = Depends(get_session),
+    ) -> dict:
+        hh = _get_or_create_household(session, payload.user_id)
+        hh.name = payload.name.strip()
+        hh.floater_config = {
+            "floater_sum_insured": payload.floater_sum_insured,
+            "floater_annual_premium": payload.floater_annual_premium,
+            "floater_riders": list(dict.fromkeys(r.strip() for r in payload.floater_riders if r.strip())),
+        }
+        hh.updated_at = datetime.now(timezone.utc)
+        session.commit()
+        return household_for(session, payload.user_id)
+
+    @app.post("/household/members", status_code=201)
+    def add_household_member(
+        payload: HouseholdMemberRequest,
+        session: Session = Depends(get_session),
+    ) -> dict:
+        hh = _get_or_create_household(session, payload.user_id)
+        if payload.linked_user_id:
+            load_inputs(session, payload.linked_user_id)
+        member = HouseholdMemberRecord(
+            household_id=hh.id,
+            relation=payload.relation,
+            display_name=payload.display_name.strip(),
+            linked_user_id=payload.linked_user_id or None,
+            profile={
+                "age": payload.age,
+                "conditions": sorted(set(payload.conditions)),
+                "monthly_income": payload.monthly_income,
+                "monthly_fixed_expenses": payload.monthly_fixed_expenses,
+                "monthly_variable_expenses": payload.monthly_variable_expenses,
+                "monthly_emis": payload.monthly_emis,
+                "savings_balance": payload.savings_balance,
+            },
+        )
+        session.add(member)
+        hh.updated_at = datetime.now(timezone.utc)
+        session.commit()
+        return household_for(session, payload.user_id)
+
+    @app.patch("/household/members/{member_id}")
+    def update_household_member(
+        member_id: int,
+        payload: HouseholdMemberRequest,
+        session: Session = Depends(get_session),
+    ) -> dict:
+        hh = _get_or_create_household(session, payload.user_id)
+        member = session.scalar(
+            select(HouseholdMemberRecord)
+            .where(HouseholdMemberRecord.id == member_id, HouseholdMemberRecord.household_id == hh.id)
+        )
+        if member is None:
+            raise HTTPException(status_code=404, detail="Household member not found")
+        if payload.linked_user_id:
+            load_inputs(session, payload.linked_user_id)
+        member.relation = payload.relation
+        member.display_name = payload.display_name.strip()
+        member.linked_user_id = payload.linked_user_id or None
+        member.profile = {
+            "age": payload.age,
+            "conditions": sorted(set(payload.conditions)),
+            "monthly_income": payload.monthly_income,
+            "monthly_fixed_expenses": payload.monthly_fixed_expenses,
+            "monthly_variable_expenses": payload.monthly_variable_expenses,
+            "monthly_emis": payload.monthly_emis,
+            "savings_balance": payload.savings_balance,
+        }
+        hh.updated_at = datetime.now(timezone.utc)
+        session.commit()
+        return household_for(session, payload.user_id)
+
+    @app.delete("/household/members/{member_id}")
+    def delete_household_member(
+        member_id: int,
+        user_id: str = Query(min_length=1, max_length=100),
+        session: Session = Depends(get_session),
+    ) -> dict:
+        hh = session.scalar(select(HouseholdRecord).where(HouseholdRecord.owner_user_id == user_id))
+        if hh is None:
+            raise HTTPException(status_code=404, detail="Household not found")
+        member = session.scalar(
+            select(HouseholdMemberRecord)
+            .where(HouseholdMemberRecord.id == member_id, HouseholdMemberRecord.household_id == hh.id)
+        )
+        if member is None:
+            raise HTTPException(status_code=404, detail="Household member not found")
+        session.delete(member)
+        hh.updated_at = datetime.now(timezone.utc)
+        session.commit()
+        return household_for(session, user_id)
 
     return app
 

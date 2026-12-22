@@ -14,11 +14,14 @@ import type {
   FutureResponse,
   Goal,
   Habit,
+  HouseholdConfig,
+  HouseholdResponse,
   InvestmentInputs,
   InvestmentsResponse,
   LifeEvent,
   ModelCard,
   NewGoal,
+  NewHouseholdMember,
   Notification,
   OnboardPayload,
   Policy,
@@ -182,3 +185,11 @@ export const undoLifeEvent = (userId: string, eventId: number) =>
     `/events/${eventId}/undo`,
     { user_id: userId },
   );
+
+export const getHousehold = (userId: string) => apiFetch<HouseholdResponse>(`/household${q({ user_id: userId })}`);
+export const saveHousehold = (userId: string, config: HouseholdConfig) =>
+  post<HouseholdResponse>("/household", { user_id: userId, ...config }, "PUT");
+export const addHouseholdMember = (userId: string, member: NewHouseholdMember) =>
+  post<HouseholdResponse>("/household/members", { user_id: userId, ...member });
+export const deleteHouseholdMember = (userId: string, memberId: number) =>
+  apiFetch<HouseholdResponse>(`/household/members/${memberId}${q({ user_id: userId })}`, { method: "DELETE" });

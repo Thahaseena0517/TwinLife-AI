@@ -484,3 +484,108 @@ export type DocumentApplyResponse = {
   event: LifeEvent | null;
   snapshot: Snapshot | null;
 };
+
+export type RelationType = "self" | "spouse" | "parent" | "child" | "sibling" | "other";
+
+export type HouseholdConfig = {
+  name: string;
+  floater_sum_insured: number;
+  floater_annual_premium: number;
+  floater_riders: string[];
+};
+
+export type HouseholdMember = {
+  id: number | null;
+  relation: RelationType;
+  display_name: string;
+  linked_user_id: string | null;
+  is_linked: boolean;
+  age: number | null;
+  conditions: string[];
+  income: number;
+  fixed_expenses: number;
+  variable_expenses: number;
+  emis: number;
+  savings_balance: number;
+  investments_total: number;
+  estimated_medical_cost: number;
+  individual_sum_insured: number;
+  life_cover: number;
+  health_score: number | null;
+  stability_score: number | null;
+  recommended_riders: string[];
+};
+
+export type FamilyHistoryEntry = {
+  condition: string;
+  label: string;
+  members: string[];
+  risk_note?: string;
+};
+
+export type HouseholdAnalysis = {
+  member_count: number;
+  finance: {
+    monthly_income: number;
+    fixed_expenses: number;
+    variable_expenses: number;
+    monthly_expenses: number;
+    monthly_emis: number;
+    disposable_income: number;
+    savings_balance: number;
+    investments_total: number;
+    net_worth: number;
+    dti_ratio: number;
+    savings_rate: number;
+    emergency_fund_months: number | null;
+    financial_stability_score: number;
+  };
+  insurance: {
+    floater_sum_insured: number;
+    floater_annual_premium: number;
+    floater_riders: string[];
+    individual_cover_sum: number;
+    effective_cover: number;
+    using_floater: boolean;
+    estimated_future_cost: number;
+    coverage_adequacy_ratio: number | null;
+    premium_affordability_ratio: number;
+    recommended_riders: string[];
+    rider_gaps: string[];
+    insurance_adequacy_score: number;
+    life_cover_total: number;
+    life_cover_recommended: number;
+    life_cover_gap: number;
+  };
+  family_history: {
+    genetic_conditions: FamilyHistoryEntry[];
+    household_care_conditions: FamilyHistoryEntry[];
+    observed_risk_signals?: { member: string; signal: string }[];
+    flags: Record<string, boolean>;
+    risk_summary: string;
+  };
+  insights: Insight[];
+  members: HouseholdMember[];
+  disclaimer: string;
+};
+
+export type HouseholdResponse = {
+  user_id: string;
+  household: HouseholdConfig;
+  exists: boolean;
+  analysis: HouseholdAnalysis;
+  available_twins: string[];
+};
+
+export type NewHouseholdMember = {
+  relation: RelationType;
+  display_name: string;
+  linked_user_id?: string | null;
+  age?: number | null;
+  conditions?: string[];
+  monthly_income?: number;
+  monthly_fixed_expenses?: number;
+  monthly_variable_expenses?: number;
+  monthly_emis?: number;
+  savings_balance?: number;
+};

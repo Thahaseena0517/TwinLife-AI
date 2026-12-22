@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Target,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/twin/health", label: "Health Twin", icon: HeartPulse, phase: 4, blurb: "Heart and diabetes models, conditions, episodes and a health-only chat." },
   { path: "/twin/finance", label: "Financial Twin", icon: Wallet, phase: 4, blurb: "Cash flow, commitments, dues, subscriptions and a finance-only chat." },
   { path: "/twin/insurance", label: "Insurance Twin", icon: ShieldCheck, phase: 4, blurb: "Every policy, renewals, rider gaps and an insurance-only chat." },
+  { path: "/family", label: "Household", icon: Users, phase: 9, blurb: "Link family profiles for shared floater cover, combined DTI and family medical history." },
   { path: "/investments", label: "Investments", icon: LineChart, phase: 9, blurb: "Portfolio allocation, SIP projections, tax room, retirement and an adviser chat." },
   { path: "/goals", label: "Goals & Habits", icon: Target, phase: 9, blurb: "Reverse-planned money and health goals plus daily habit streaks." },
   { path: "/future", label: "Future You", icon: Sparkles, phase: 9, blurb: "Age your twin 20 years on two paths: today's habits vs following the advice." },
