@@ -1,0 +1,113 @@
+{
+  "model": "Cardiovascular disease classifier",
+  "trained_at": "2026-11-30T16:12:30.922821+00:00",
+  "algorithm": "RandomForestClassifier (scikit-learn)",
+  "features": [
+    "age_years",
+    "gender",
+    "bmi",
+    "ap_hi",
+    "ap_lo",
+    "cholesterol",
+    "gluc",
+    "smoke",
+    "alco",
+    "active"
+  ],
+  "params": {
+    "n_estimators": 200,
+    "max_depth": 8,
+    "min_samples_leaf": 20,
+    "random_state": 42,
+    "n_jobs": -1,
+    "monotonic_cst": [
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1
+    ],
+    "max_features": 0.5
+  },
+  "test_size": 13709,
+  "positive_rate": 0.4946,
+  "metrics": {
+    "roc_auc": 0.7915,
+    "pr_auc": 0.7674,
+    "brier": 0.1915
+  },
+  "calibration": [
+    {
+      "predicted": 0.1984,
+      "observed": 0.1174
+    },
+    {
+      "predicted": 0.3103,
+      "observed": 0.2035
+    },
+    {
+      "predicted": 0.3559,
+      "observed": 0.2691
+    },
+    {
+      "predicted": 0.3966,
+      "observed": 0.3457
+    },
+    {
+      "predicted": 0.4427,
+      "observed": 0.4213
+    },
+    {
+      "predicted": 0.4913,
+      "observed": 0.5062
+    },
+    {
+      "predicted": 0.5663,
+      "observed": 0.6426
+    },
+    {
+      "predicted": 0.6561,
+      "observed": 0.7491
+    },
+    {
+      "predicted": 0.7286,
+      "observed": 0.8468
+    },
+    {
+      "predicted": 0.7991,
+      "observed": 0.8446
+    }
+  ],
+  "dataset": "Kaggle cardio_train.csv (70k, cleaned)",
+  "cv_roc_auc": 0.7873521891830655,
+  "accuracy": 0.7269,
+  "f1": 0.7053,
+  "monotonic_constraints": {
+    "age_years": 1,
+    "gender": 0,
+    "bmi": 1,
+    "ap_hi": 1,
+    "ap_lo": 1,
+    "cholesterol": 1,
+    "gluc": 1,
+    "smoke": 1,
+    "alco": 1,
+    "active": -1
+  },
+  "direction_violations": {
+    "smoke": 0,
+    "alco": 0,
+    "active": 0,
+    "bmi": 0,
+    "ap_hi": 0,
+    "ap_lo": 0,
+    "cholesterol": 0,
+    "gluc": 0,
+    "age_years": 0
+  }
+}

@@ -1,0 +1,56 @@
+# # Environment variables (contains API keys)
+# .env
+
+# # Python
+# .venv/
+# data/twinlife.sqlite3*
+# __pycache__/
+# *.pyc
+# *.pyo
+
+# # Models (large binary files)
+# models/*.pkl
+
+# # IDE
+# .vscode/
+# .idea/
+
+# # OS
+# Thumbs.db
+# .DS_Store
+
+
+# Environment variables (contains API keys)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Database
+data/twinlife.sqlite3*
+
+# Models (large binary files)
+models/*.pkl
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+.DS_Store
+

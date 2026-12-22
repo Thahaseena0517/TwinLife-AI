@@ -1,0 +1,107 @@
+{
+  "timestamp": "2026-09-27T22:09:42.693168",
+  "health": {
+    "bmi": 27.8,
+    "obesity_class": "Overweight (Pre-obese)",
+    "hypertension_stage": "Stage 2",
+    "cardio_risk": {
+      "probability": 0.821,
+      "label": "Very High"
+    },
+    "diabetes_risk": {
+      "probability": 0.363,
+      "label": "Moderate"
+    },
+    "diabetes_indicator": "Medium",
+    "framingham_10yr_risk": 2.4,
+    "overall_health_score": 44,
+    "shap_top_features": [
+      {
+        "feature": "ap_hi",
+        "impact": 0.2243,
+        "model": "cardio"
+      },
+      {
+        "feature": "ap_lo",
+        "impact": 0.0827,
+        "model": "cardio"
+      },
+      {
+        "feature": "bmi",
+        "impact": -0.0573,
+        "model": "diabetes"
+      },
+      {
+        "feature": "age",
+        "impact": -0.0552,
+        "model": "diabetes"
+      },
+      {
+        "feature": "blood_glucose_level",
+        "impact": -0.0371,
+        "model": "diabetes"
+      },
+      {
+        "feature": "HbA1c_level",
+        "impact": -0.0307,
+        "model": "diabetes"
+      },
+      {
+        "feature": "smoking_former",
+        "impact": 0.0306,
+        "model": "diabetes"
+      },
+      {
+        "feature": "cholesterol",
+        "impact": 0.0252,
+        "model": "cardio"
+      },
+      {
+        "feature": "age_years",
+        "impact": -0.0142,
+        "model": "cardio"
+      },
+      {
+        "feature": "bmi",
+        "impact": 0.0079,
+        "model": "cardio"
+      }
+    ]
+  },
+  "finance": {
+    "dti_ratio": 0.69,
+    "savings_rate": 0.31,
+    "emergency_fund_months": 1.5,
+    "financial_stability_score": 30,
+    "disposable_income": 0
+  },
+  "insurance": {
+    "estimated_future_cost": 1800000,
+    "cost_breakdown": {
+      "cardio": 1200000,
+      "diabetes": 150000,
+      "hypertension": 450000
+    },
+    "coverage_adequacy_ratio": 0.28,
+    "premium_affordability_ratio": 0.031,
+    "rider_analysis": {
+      "recommended": [
+        "Critical Illness Rider",
+        "Diabetes Care Rider",
+        "Hospital Cash Rider",
+        "Personal Accident Rider"
+      ],
+      "existing": [
+        "Personal Accident Rider"
+      ],
+      "gaps": [
+        "Critical Illness Rider",
+        "Diabetes Care Rider",
+        "Hospital Cash Rider"
+      ],
+      "gap_count": 3
+    },
+    "insurance_adequacy_score": 43,
+    "disclaimer": "These estimates are illustrative guidance for academic purposes only and do not constitute licensed financial or insurance advice."
+  }
+}
