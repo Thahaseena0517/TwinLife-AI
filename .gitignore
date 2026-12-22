@@ -36,7 +36,7 @@ __pycache__/
 data/twinlife.sqlite3*
 
 # Models (large binary files)
-models/*.pkl
+#models/*.pkl
 
 # IDE
 .vscode/
